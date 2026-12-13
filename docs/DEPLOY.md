@@ -1,5 +1,104 @@
 # Deployment Guide
 
+## Private single-server deployment (`my_MTG`)
+
+**Status: local runtime checks completed with the approved reduced scope; production is not deployed.** Two player-controlled Forge Web Image games verified deck import, manual actions, AI responses, and normal concession endings on the Mac. Full source rebuilding, hosted-node gameplay, production HTTPS, and cross-device acceptance remain unverified. A real domain is required before production deployment. See `docs/VALIDATION.md` for evidence and exact local commands.
+
+### Pinned release
+
+- Manabrew `v3.102.1`, commit `eae43ad3586eb9a965ed32b04fcca36d5e109b3f`.
+- Forge submodule `9e2a4032f7bbdaf2d5fa50b4d323534d1da45bec`.
+- Runnable linux/amd64 image digests are in `deploy/VERSIONS.lock` and `deploy/compose.yml`.
+- Personal fork: `https://github.com/xuchengvcc/my_MTG`.
+
+### Target and current blockers
+
+The initial authorized read-only server check found Debian 12, x86_64, 2 CPUs, 3,562 MiB RAM, no swap, and 45 GB free on `/`. No service listened on 80 or 443. After separate explicit approval, Docker Engine 29.10.2, Compose 5.8.1, containerd 2.4.3, and Git 2.39.5 were installed. Docker and containerd are active; there are still no containers and no listeners on 80/443. Do not assume the earlier arm64 guess is correct.
+
+Docker installation, firewall/security-group changes, DNS changes, and service creation require separate approval. No domain is currently available. Do not deploy with a placeholder domain or self-signed certificate.
+
+A later read-only predeployment audit confirmed NTP synchronization and the AVX2/BMI2/FMA/F16C CPU features needed by the current amd64 runtime. GHCR and Scryfall were reachable. Docker Hub timed out from this server, so the edge Caddy now shares the pinned GHCR `manabrew-web` image (embedded Caddy v2.11.9); no Docker Hub pull is required. The audit also found Git absent and APT package candidates unpopulated, which the subsequent approved bootstrap addressed with an APT index refresh and Git installation.
+
+The current Forge node starts an independent engine worker and card database for each active game. `SELF_HOSTED_NODE_MAX_GAMES=1` and `FORGE_MAX_ROOMS=1` prevent multiple full card databases. A rewind can temporarily double one game's footprint. The initial node container limit is 2,560 MiB; actual headroom and rewind behavior remain unverified on this no-swap server.
+
+### Required DNS and exposure
+
+Choose two real hostnames, for example `play-mtg.your-domain.tld` and `relay-mtg.your-domain.tld`. Create both A records only through the authorized DNS provider and point them to the server. Keep cloud security-group/firewall changes separate and explicit.
+
+Only Caddy publishes 80/443. Web, Relay, health, and Forge-node ports remain on the Compose network. Caddy obtains publicly trusted certificates after DNS and inbound HTTP/HTTPS access work.
+
+The app hostname requires Basic Auth. The Relay hostname proxies only WebSocket traffic and requires the strong shared Relay key. Basic Auth protects `/config.js`, which contains that shared key for an authenticated browser. The Relay key is not an account system, per-user identity, or authorization database.
+
+### Optional server bootstrap while DNS is pending
+
+`deploy/install-docker-debian12.sh` prepares Docker, Compose, Buildx, and Git before DNS is ready. It requires Debian 12 amd64 and refuses to replace an existing Docker installation, key, or APT source. It refreshes APT metadata, installs packages, adds Docker's official signed APT repository, and starts the package-managed Docker service. Docker creates its bridge and managed iptables/NAT rules. It does not change DNS, security groups, or UFW and does not start Manabrew or publish 80/443.
+
+Run only after explicit approval:
+
+```bash
+ssh root@SERVER_IP 'bash -s' < deploy/install-docker-debian12.sh
+```
+
+The initial execution stopped when the Docker key download reset its connection. The same official HTTPS key was fetched on the Mac, its SHA-256 was recorded, and it was transferred over the verified SSH connection before the signed Docker repository was installed. The current host is fully installed. This script refuses to replace that existing installation and must not be blindly rerun.
+
+### Server commands after approval and Mac acceptance
+
+The following commands are a runbook, not a record of executed deployment:
+
+```bash
+mkdir -p /opt/my_mtg
+git clone --recurse-submodules https://github.com/xuchengvcc/my_MTG.git /opt/my_mtg/repo
+cd /opt/my_mtg/repo
+git switch --detach eae43ad3586eb9a965ed32b04fcca36d5e109b3f
+git submodule update --init --recursive
+cd deploy
+./init-secrets.sh
+./preflight.sh
+./deploy.sh v3.102.1-initial
+```
+
+`init-secrets.sh` prompts for the real domains and private-access credentials. It generates a random Relay key and stores only a bcrypt hash of the access password. It refuses to overwrite an existing `.env`. The digest-pinned GHCR web image supplies both the edge Caddy and the hash command. Never send the password or Relay key to chat, Git, shell logs, or web source files.
+
+To review without exposing `.env` values:
+
+```bash
+docker compose --env-file .env -f compose.yml config --quiet
+docker compose --env-file .env -f compose.yml ps
+```
+
+Do not run plain `docker compose config` in shared logs: its rendered environment contains the Relay key.
+
+### Browser acceptance
+
+Open the real app URL, authenticate, and check the final response headers. For an interactive password prompt without shell-history exposure:
+
+```bash
+curl --user owner -I "https://APP_DOMAIN/"
+```
+
+In the browser console:
+
+```js
+window.crossOriginIsolated === true
+typeof SharedArrayBuffer !== "undefined"
+```
+
+Then verify deck paste-import, a player-controlled Forge game against AI, lands, spells, targets, combat, turn passage, and game end. Complete the card checks in `docs/CARD_POOL.md`. Test a second physical device before claiming cross-device compatibility. A loaded page, lobby, or AI-vs-AI result is not sufficient.
+
+### Data location and cross-device limits
+
+Upstream stores decks and client settings in the current browser or desktop local storage. Decks are not uploaded to this Relay. Export important deck lists. There is no enabled account synchronization in this configuration, so another device does not inherit decks or settings.
+
+Reconnect behavior depends on the room and host. Browser-hosted multiplayer cannot continue after the host closes its tab. The self-hosted node has reconnect/resume handling, but interruption recovery must be tested before it is claimed. Card metadata and images require runtime Scryfall access; the web client is not offline-capable.
+
+### Licenses and source offer
+
+Manabrew remains AGPL-3.0-or-later; Forge remains GPL-3.0-or-later. Keep `LICENSE.md`, the full license texts, and `THIRD-PARTY-NOTICES.md`. The public fork preserves upstream history and makes deployment changes available.
+
+If modified source is offered as a network service, give network users a visible way to obtain the corresponding source and preserve modification notices. Review this obligation before publishing a custom image. The upstream recognition-pack notices also state that redistribution clearance is not recorded; private use is not a reason to remove notices or bundle card-image mirrors.
+
+## Upstream deployment notes
+
 These are operator notes for deploying the manabrew web client and parity
 dashboard. They are not required for local development.
 
