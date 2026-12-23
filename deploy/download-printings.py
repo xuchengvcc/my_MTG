@@ -16,7 +16,7 @@ from pathlib import Path
 
 BULK_INDEX = "https://api.scryfall.com/bulk-data/default-cards"
 VARIANTS = ("normal", "border_crop", "art_crop")
-CONCURRENCY = 4
+CONCURRENCY = int(os.environ.get("PRINTINGS_CONCURRENCY", "4"))
 MAX_ATTEMPTS = 5
 REQUEST_TIMEOUT = 45
 MAX_IMAGE_BYTES = 50 * 1024 * 1024
@@ -205,6 +205,8 @@ def main():
     args = parser.parse_args()
     if args.limit < 0:
         parser.error("--limit must be non-negative")
+    if not 1 <= CONCURRENCY <= 16:
+        parser.error("PRINTINGS_CONCURRENCY must be between 1 and 16")
 
     args.state_dir.mkdir(parents=True, exist_ok=True)
     lock_handle = (args.state_dir / "printings-download.lock").open("a")
@@ -267,7 +269,7 @@ def main():
         "fetched": fetched,
         "failed": len(failed),
         "downloaded_bytes": downloaded_bytes,
-        "failures": failed[:50],
+        "failures": failed,
     }
     report_path = args.report or args.state_dir / "printings-download-report.json"
     write_report(report_path, report)
