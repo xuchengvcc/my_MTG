@@ -3,11 +3,11 @@
  * `/scryfall-img/` and its card records at `/scryfall-card/`. Cleared when the
  * session ends.
  *
- * Art has three sources: the relay's `AuthResult.art_base_url`, an optional
- * deployed image-only `cardArtBaseUrl`, and an mDNS host. Card records use only
- * the relay or mDNS because the deployed static mirror has no record API.
- * A discovered host is plain http and desktop-only; advertised or configured
- * bases carry their own scheme.
+ * Art prefers the deployed image-only `cardArtBaseUrl`, then the relay's
+ * `AuthResult.art_base_url`, then an mDNS host. Card records use only the relay
+ * or mDNS because the deployed static mirror has no record API. A discovered
+ * host is plain http and desktop-only; advertised or configured bases carry
+ * their own scheme.
  */
 let advertised: string | null = null;
 let discovered: string | null = null;
@@ -28,13 +28,15 @@ export function setLanCacheHost(address: string | null, port?: number | null): v
   discovered = address && port ? `http://${address}:${port}` : null;
 }
 
-function base(): string | null {
-  return advertised ?? configured ?? discovered;
+export function lanArtUrls(key: string): string[] {
+  const hosts = [configured, advertised, discovered].filter(
+    (host): host is string => host !== null,
+  );
+  return [...new Set(hosts)].map((host) => `${host}/scryfall-img/${key}`);
 }
 
 export function lanArtUrl(key: string): string | null {
-  const host = base();
-  return host ? `${host}/scryfall-img/${key}` : null;
+  return lanArtUrls(key)[0] ?? null;
 }
 
 /** `path` is a card-record route served by Relay or a discovered host. */

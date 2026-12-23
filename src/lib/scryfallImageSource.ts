@@ -1,5 +1,5 @@
 import { platformFetch } from "@/lib/platformFetch";
-import { lanArtUrl } from "@/lib/lanCache";
+import { lanArtUrls } from "@/lib/lanCache";
 import { getPlatform, getPlatformType } from "@/platform";
 import { cachedCardGlintAsset } from "@/lib/cardGlintAssetCache";
 
@@ -83,7 +83,7 @@ async function fetchImageBytes(url: string): Promise<Blob> {
   const key = cacheKeyForImage(url);
   if (key) {
     const local = (await localCardArtRouteAvailable()) ? `/scryfall-img/${key}` : null;
-    for (const candidate of [local, lanArtUrl(key)]) {
+    for (const candidate of [local, ...lanArtUrls(key)]) {
       if (!candidate) continue;
       try {
         const res = await fetch(candidate);
