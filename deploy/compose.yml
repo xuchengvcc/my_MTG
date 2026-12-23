@@ -62,7 +62,7 @@ services:
       FORGE_HOST: "0.0.0.0"
       FORGE_PORT: "9443"
       FORGE_HEALTH_PORT: "9444"
-      FORGE_MAX_ROOMS: "1"
+      FORGE_MAX_ROOMS: "3"
       MANABREW_SERVER_KEY: "${MANABREW_SERVER_KEY:?set MANABREW_SERVER_KEY}"
       MANABREW_HUB_DECK_PLAYS_URL: "http://hub:9500"
       MANABREW_HUB_JWKS_URL: "http://hub:9500/api/auth/jwks"
