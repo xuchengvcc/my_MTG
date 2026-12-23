@@ -27,7 +27,7 @@ RUN apt-get update && \
 # Install wasm32 target and wasm-pack (pinned; newer versions track latest rustc)
 RUN rustup target add wasm32-unknown-unknown && \
     cargo install wasm-pack --version 0.13.1 --locked && \
-    cargo install cargo-chef --locked
+    cargo install cargo-chef --version 0.1.78 --locked
 
 WORKDIR /build
 
