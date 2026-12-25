@@ -2333,7 +2333,10 @@ class WebServerApi implements IServerApi {
           this.eventBus.emit("game:log", envelope.entry);
           return;
         case "fatal":
-          this.eventBus.emit("game:fatal", { message: envelope.message });
+          this.eventBus.emit("game:fatal", {
+            message: envelope.message,
+            expected: envelope.expected,
+          });
           return;
       }
     }
