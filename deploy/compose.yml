@@ -144,7 +144,7 @@ services:
       SELF_HOSTED_NODE_ROOM_NAME: "hosted"
       SELF_HOSTED_NODE_FORMAT: "any"
       SELF_HOSTED_NODE_MAX_PLAYERS: "2"
-      SELF_HOSTED_NODE_MAX_GAMES: "1"
+      SELF_HOSTED_NODE_MAX_GAMES: "3"
       SELF_HOSTED_NODE_FORGE_AI: "${FORGE_ROOM_FORGE_AI:-true}"
       RUST_LOG: "self_hosted_node=info"
     depends_on:
